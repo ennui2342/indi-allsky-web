@@ -1,0 +1,40 @@
+name: CI
+
+# Runs on every pull request. The job is called `test` because the Dependabot
+# merge sweep (.github/workflows/dependabot.yml) requires a passing `test` before
+# it merges a patch/minor update (~/projects/k8s/SECURITY.md).
+# A smoke test: builds the image exactly as build.yml does (upstream's gunicorn
+# image at UPSTREAM_REF, then this repo's layer, amd64 and not pushed), then
+# imports the web app. It catches a failed build or install, or an import-time
+# break from an updated base image or action.
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read upstream ref
+        id: ref
+        run: echo "ref=$(tr -d '[:space:]' < UPSTREAM_REF)" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout upstream indi-allsky
+        uses: actions/checkout@v4
+        with:
+          repository: aaronwmorris/indi-allsky
+          ref: ${{ steps.ref.outputs.ref }}
+          path: upstream
+
+      - name: Build the image
+        run: |
+          docker build -f upstream/docker/Dockerfile.gunicorn --build-arg TZ=Europe/London \
+            -t indi-allsky-gunicorn:base upstream
+          docker build --build-arg BASE_IMAGE=indi-allsky-gunicorn:base -t indi-allsky-web-test .
+
+      - name: Import the web app
+        run: |
+          docker run --rm --entrypoint /home/allsky/venv/bin/python -w /home/allsky/indi-allsky \
+            indi-allsky-web-test -c "import indi_allsky.flask; print('ok')"
