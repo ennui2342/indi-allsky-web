@@ -5,7 +5,15 @@ for running on the k8s homelab (arm64) as the remote server that the camera Pi
 uploads to. It serves the gallery at zephyr.ecafe.org.
 
 The image is upstream's own `docker/Dockerfile.gunicorn`, built unchanged at
-the commit in [`UPSTREAM_REF`](UPSTREAM_REF), plus one script:
+the commit in [`UPSTREAM_REF`](UPSTREAM_REF), plus two small additions:
+
+- **`wsgi-logging.py`**, appended to upstream's `indi_allsky/wsgi.py`: upstream
+  logs the `indi_allsky` logger to syslog at `/dev/log`, which doesn't exist
+  in a pod (the runtime mounts its own `/dev` over the image's `/dev/log →
+  /dev/null` symlink), so every message became a `--- Logging error ---`
+  traceback. This sends it to stderr instead, once per message. The build
+  fails if upstream's `wsgi.py` loses the names it relies on; on an upgrade,
+  check it still fits.
 
 - **`expire.sh`**: deletes images and videos past the retention window. A
   SyncAPI receiver never expires anything by itself (the camera's capture
