@@ -5,7 +5,8 @@ for running on the k8s homelab (arm64) as the remote server that the camera Pi
 uploads to. It serves the gallery at zephyr.ecafe.org.
 
 The image is upstream's own `docker/Dockerfile.gunicorn`, built unchanged at
-the commit in [`UPSTREAM_REF`](UPSTREAM_REF), plus two small additions:
+the commit in [`UPSTREAM_REF`](UPSTREAM_REF), plus two small additions and one
+removal:
 
 - **`wsgi-logging.py`**, appended to upstream's `indi_allsky/wsgi.py`: upstream
   logs the `indi_allsky` logger to syslog at `/dev/log`, which doesn't exist
@@ -21,6 +22,13 @@ the commit in [`UPSTREAM_REF`](UPSTREAM_REF), plus two small additions:
   nightly CronJob with the same image and environment as the web pod.
   It wraps upstream's `misc/expire_images.py` (defaults: images 30 days,
   videos 365 days).
+
+- **pip is removed**, from both the base image's Python and the venv. Nothing
+  runs it once the image is built, and its vendored msgpack, urllib3 and
+  setuptools (`pkg_resources`) carry HIGH CVEs no pip release has fixed (the
+  2026-12-07 cluster scan). The venv's own urllib3 and setuptools stay. To
+  install something into a running container for debugging, use
+  `python -m ensurepip` first.
 
 ## Image
 
